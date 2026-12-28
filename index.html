@@ -214,7 +214,6 @@ function render() {
       <div class="group">
         <span class="glabel">Audio</span>
         <button data-act="sound" title="Play the camera's microphone in this tab">🔊 Sound off</button>
-        <button data-act="talk" title="Hold to talk through the camera's speaker">🎙 Hold to talk</button>
       </div>
       <div class="group">
         <span class="glabel">Light</span>
@@ -399,86 +398,6 @@ function render() {
       };
       // leave no sound playing when the page goes away
       window.addEventListener('beforeunload', stopAudio);
-    }
-
-    // --- press-and-hold talkback: the microphone is recorded as 16 kHz mono
-    // PCM and streamed to the bridge, which encodes it to AAC and sends it to
-    // the camera's speaker until the button is released
-    const talkBtn = el.querySelector('[data-act=talk]');
-    if (talkBtn) {
-      let talking = false, micStream = null, recorder = null, sendTimer = null;
-      const pcmQueue = [];
-      let pcmBytes = 0;
-      async function startTalk() {
-        if (talking) return;
-        talking = true;
-        talkBtn.textContent = '🎙 Talking…';
-        try {
-          const r = await fetch('/api/talkback?name=' + encodeURIComponent(cam.name) +
-                                '&action=start', { method: 'POST' });
-          const j = await r.json();
-          if (!j.ok) throw new Error(j.error || 'talkback refused');
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: {
-            channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-        } catch (e) {
-          talking = false;
-          talkBtn.textContent = '🎙 Hold to talk';
-          const msgEl = $('.msg', el);
-          msgEl.style.display = 'flex';
-          msgEl.textContent = 'Talkback: ' + e.message;
-          setTimeout(() => { msgEl.style.display = 'none'; }, 3000);
-          return;
-        }
-        // the browser records webm/opus; decode it to PCM in the page so the
-        // bridge gets the plain 16 kHz mono it expects
-        recorder = new MediaRecorder(micStream, { mimeType: 'audio/webm' });
-        recorder.ondataavailable = async (ev) => {
-          if (!ev.data || !ev.data.size) return;
-          try {
-            const ab = await new Response(ev.data).arrayBuffer();
-            const ctx2 = new (window.AudioContext || window.webkitAudioContext)();
-            const buf = await ctx2.decodeAudioData(ab);
-            ctx2.close();
-            const off = new OfflineAudioContext(1, Math.max(1, Math.round(buf.duration * 16000)), 16000);
-            const src = off.createBufferSource();
-            src.buffer = buf;
-            src.connect(off.destination);
-            src.start();
-            const out = await off.startRendering();
-            const f32 = out.getChannelData(0);
-            const i16 = new Int16Array(f32.length);
-            for (let i = 0; i < f32.length; i++) {
-              const v = Math.max(-1, Math.min(1, f32[i]));
-              i16[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
-            }
-            const bytes = new Uint8Array(i16.buffer);
-            const res = await fetch('/api/talkback?name=' + encodeURIComponent(cam.name) + '&pcm=1',
-                                    { method: 'POST', body: bytes });
-            if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'send failed'); }
-          } catch (e) { /* a dropped packet of speech is fine */ }
-        };
-        recorder.start(120);   // a small chunk every 120 ms keeps it live
-      }
-      async function stopTalk() {
-        if (!talking) return;
-        talking = false;
-        talkBtn.textContent = '🎙 Hold to talk';
-        clearTimeout(sendTimer);
-        try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch (e) {}
-        try { if (micStream) micStream.getTracks().forEach(t => t.stop()); } catch (e) {}
-        recorder = null; micStream = null;
-        try {
-          await fetch('/api/talkback?name=' + encodeURIComponent(cam.name) + '&action=stop',
-                      { method: 'POST' });
-        } catch (e) {}
-      }
-      const down = (ev) => { ev.preventDefault(); startTalk(); };
-      talkBtn.addEventListener('pointerdown', down);
-      talkBtn.addEventListener('pointerup', stopTalk);
-      talkBtn.addEventListener('pointercancel', stopTalk);
-      talkBtn.addEventListener('pointerleave', stopTalk);
-      window.addEventListener('blur', stopTalk);
-      window.addEventListener('beforeunload', stopTalk);
     }
 
     const lightBtn = el.querySelector('[data-act=light]');

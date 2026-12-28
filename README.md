@@ -19,9 +19,6 @@ WHAT IT CAN DO
 - Pan and tilt. Arrow buttons to move the camera, plus a fine slider that
   nudges it a little at a time instead of a full step.
 - Sound from the camera's microphone, played in the browser tab.
-- Press-and-hold talkback, so you can speak through the camera's speaker.
-  (This part is still being worked on: the audio reaches the camera but the
-  speaker is not always audible. The rest of the viewer is not affected.)
 - Spotlight on and off, with the button showing what the camera is really set
   to, not what you last clicked.
 - Snapshot: grabs the newest live frame.
@@ -175,15 +172,14 @@ IF SOMETHING IS WRONG
   and comes back by itself once you start them again (double-click the Eufy
   Viewer shortcut). Leave both windows open while you watch.
 
-
 HOW IT WORKS (SHORT VERSION)
 ----------------------------
 eufy-security-ws logs in to eufy and carries the camera's peer-to-peer video.
 bridge.py receives that video and hands it to its own ffmpeg, which turns it
 into JPEG frames and writes them to a Windows named pipe. server.py reads that
-pipe and serves the frames to the browser at http://127.0.0.1:8765. Sound and
-talkback travel over their own named pipes, which is why there is nothing
-extra to install.
+pipe and serves the frames to the browser at http://127.0.0.1:8765. Sound
+travels over a named pipe of its own, which is why there is nothing extra to
+install.
 
 FILES
 -----
@@ -206,7 +202,9 @@ New in 0.5: the controls are split into labelled Pan / tilt, Audio and Light
 sections sitting side by side, and the arrow pad is a proper cross with up and
 down centred over left and right.
 
-Still open: talkback through the camera's speaker is not reliably audible.
+Talkback (speaking through the camera's speaker) was removed: the camera
+accepts the session and the audio frames but never plays them, and there was
+nothing left to try. Listening to the camera's microphone still works.
 
 Credits
 -------
