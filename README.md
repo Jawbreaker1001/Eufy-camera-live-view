@@ -169,6 +169,12 @@ IF SOMETHING IS WRONG
 - Only one viewer tab - opening the page again closes the older viewer tab.
 - Page stuck on "Starting live stream" - the camera is still waking up. Wait
   for it; the message shows which attempt it is on.
+- Closing a command prompt window stops the viewer - eufy-security-ws and
+  server.py each run in their own command prompt window. Close either one and
+  the link to the camera is gone, so the picture stops. The page keeps trying
+  and comes back by itself once you start them again (double-click the Eufy
+  Viewer shortcut). Leave both windows open while you watch.
+
 
 HOW IT WORKS (SHORT VERSION)
 ----------------------------
