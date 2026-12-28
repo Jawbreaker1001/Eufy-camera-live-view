@@ -15,6 +15,12 @@ It runs on your own Windows PC and works with eufy cameras that have no RTSP opt
 
 Tested on the eufy Outdoor Cam S3 PTZ (T8170) without a HomeBase. Other models may work.
 
+## Privacy
+
+- **Eufy gets your login and the requests needed to find and connect to your camera.** This is handled by eufy-security-ws, which also signs up for eufy's camera notifications.
+- **The viewer never uploads your video or sound.** The stream can only be watched on the PC running the viewer. The page isn't available to other devices, even on your own network.
+- The camera normally connects straight to your PC. If it can't, eufy's connection system may relay the stream.
+
 ## Setup
 
 You need Windows and your eufy account email and password.
@@ -90,7 +96,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File make-shortcut.ps1
 
 ## How it works
 
-[eufy-security-ws](https://github.com/bropat/eufy-security-ws) logs in to eufy and receives the camera's video. `bridge.py` passes it to ffmpeg, and `server.py` shows it in your browser. The page is only available on your own PC.
+[eufy-security-ws](https://github.com/bropat/eufy-security-ws) logs in to eufy and receives the camera's video. `bridge.py` passes it to ffmpeg, and `server.py` shows it in your browser.
 
 ## What's new in 0.6
 
