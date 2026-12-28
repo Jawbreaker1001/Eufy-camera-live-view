@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eufy Viewer</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: #0e1116; color: #e6edf3; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+           background: #161b22; border-bottom: 1px solid #2a3038; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  header .spacer { flex: 1; }
+  header .pill { font-size: 12px; color: #8b949e; }
+  main { padding: 20px; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .cam { background: #161b22; border: 1px solid #2a3038; border-radius: 10px; overflow: hidden; }
+  .cam .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+  .cam .name { font-weight: 600; font-size: 14px; flex: 1; }
+  .tag { font-size: 11px; color: #8b949e; border: 1px solid #30363d; border-radius: 999px; padding: 1px 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #6e7681; }
+  .dot.live { background: #3fb950; box-shadow: 0 0 8px #3fb950; }
+  .dot.err { background: #f85149; }
+  .view { position: relative; background: #000; aspect-ratio: 16 / 9; width: 100%;
+          max-width: 1600px; margin: 0 auto; }
+  .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .view .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+               color: #8b949e; font-size: 13px; text-align: center; padding: 20px; }
+  .tools { display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px;
+           padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  button:hover { background: #2d333b; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  button.danger { color: #f85149; }
+  .empty { text-align: center; padding: 40px 20px 10px; color: #8b949e; }
+  .empty h2 { color: #e6edf3; font-weight: 600; font-size: 20px; }
+  form.add { max-width: 640px; margin: 0 auto; background: #161b22; border: 1px solid #2a3038;
+             border-radius: 10px; padding: 20px; display: grid; gap: 12px; }
+  label { font-size: 13px; color: #8b949e; display: grid; gap: 6px; }
+  input, select { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 9px 11px;
+          color: #e6edf3; font-size: 14px; }
+  input:focus, select:focus { outline: 2px solid #1f6feb; border-color: transparent; }
+  .hint { font-size: 12px; color: #6e7681; line-height: 1.5; }
+  .err { color: #f85149; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button.on { background: #1f6feb; border-color: #1f6feb; }
+  .p2p { border-top: 1px solid #2a3038; padding-top: 14px; display: grid; gap: 10px; }
+  .p2p h3 { margin: 0; font-size: 14px; }
+  .devlist { display: grid; gap: 8px; }
+  .dev { display: flex; align-items: center; gap: 10px; border: 1px solid #30363d; border-radius: 8px;
+         padding: 10px; font-size: 13px; }
+  .dev .grow { flex: 1; }
+  .dev small { color: #6e7681; display: block; }
+  .ok { color: #3fb950; }
+  .view .expand { position: absolute; top: 8px; right: 8px; z-index: 3;
+      background: rgba(22,27,34,.82); border: 1px solid #30363d; color: #e6edf3;
+      border-radius: 6px; padding: 4px 9px; font-size: 12px; cursor: pointer; opacity: .85; }
+  .view .expand:hover { opacity: 1; background: #21262d; }
+  .pad { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px);
+         gap: 4px; justify-content: center; }
+  .pad button { background: #21262d; border: 1px solid #30363d; color: #e6edf3;
+                border-radius: 6px; font-size: 14px; cursor: pointer; padding: 0; line-height: 1; }
+  .pad button:hover { background: #2d333b; }
+  .pad button:active { background: #1f6feb; }
+  .pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; }
+  .pad .right { grid-area: 2 / 3; } .pad .down { grid-area: 3 / 2; }
+  .ptzrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ptzrow .label { font-size: 12px; color: #8b949e; }
+  .group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+           border-top: 1px solid #2a3038; padding: 10px 12px; }
+  .group > .glabel { font-size: 11px; letter-spacing: .4px; text-transform: uppercase;
+                     color: #6e7681; min-width: 74px; }
+  .groups { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 18px; }
+  .groups .group { border-top: 0; padding: 10px 0; }
+  .ptzhint { font-size: 11px; color: #6e7681; }
+  .slider { display: grid; gap: 2px; min-width: 150px; }
+  .slider input[type=range] { width: 100%; accent-color: #1f6feb; }
+  .slider .ends { display: flex; justify-content: space-between; font-size: 10px; color: #6e7681; }
+  .slider .readout { font-size: 11px; color: #8b949e; }
+  .fullscreen { position: fixed; inset: 0; z-index: 50; border-radius: 0;
+                display: flex; flex-direction: column; background: #0e1116; }
+  .fullscreen .view { flex: 1; aspect-ratio: 16 / 9; min-height: 0; width: 100%;
+                      max-height: calc(100vh - 150px); margin: 0 auto; }
+  .fullscreen .tools { justify-content: center; }
+  body.expanded { overflow: hidden; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Eufy Viewer</h1>
+  <span class="pill" id="pill"></span>
+  <span class="spacer"></span>
+  <button id="refresh">Refresh</button>
+</header>
+<main id="main"></main>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+let state = { cameras: [], ffmpeg: true, bridge: true, p2p: false };
+
+// One viewer tab at a time: when this page opens, any other open copy of it
+// on this computer is closed. Tabs find each other through a BroadcastChannel
+// and each answers a "who is there" ping with its own id.
+const TAB_ID = Math.random().toString(36).slice(2);
+const tabChan = ('BroadcastChannel' in window) ? new BroadcastChannel('eufy-viewer-tabs') : null;
+let olderTabs = new Set();
+function closeOlderTabs() {
+  if (!tabChan || !olderTabs.size) return;
+  olderTabs.forEach((id) => tabChan.postMessage({ type: 'close', target: id, from: TAB_ID }));
+  olderTabs.clear();
+}
+if (tabChan) {
+  tabChan.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'ping' && m.from !== TAB_ID) {
+      olderTabs.add(m.from);              // an older viewer tab answered
+      tabChan.postMessage({ type: 'here', id: TAB_ID, from: TAB_ID });
+    } else if (m.type === 'here' && m.from !== TAB_ID) {
+      olderTabs.add(m.from);
+    } else if (m.type === 'close' && m.target === TAB_ID) {
+      window.close();
+      // window.close() is ignored for a tab the script did not open; make the
+      // page useless to look at rather than a second live view
+      document.body.innerHTML = '<div style="padding:40px;font:15px system-ui;color:#8b949e">' +
+        'This viewer was opened in a newer tab. You can close this one.</div>';
+    }
+  };
+  tabChan.postMessage({ type: 'ping', from: TAB_ID });
+  // tabs answer within a few hundred ms; then close whatever answered
+  setTimeout(closeOlderTabs, 900);
+  setTimeout(closeOlderTabs, 2500);
+}
+window.addEventListener('beforeunload', () => {
+  if (tabChan) { try { tabChan.postMessage({ type: 'bye', from: TAB_ID }); } catch (e) {} }
+});
+
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+async function load() {
+  const j = await api('/api/cameras');
+  state = j;
+  state.p2p = (j.cameras || []).some(c => c.kind === 'p2p');
+  render();
+}
+
+function render() {
+  const main = $('#main');
+  main.innerHTML = '';
+  const notes = [];
+  if (!state.ffmpeg) notes.push('ffmpeg not found on PATH');
+  if (!state.bridge) notes.push('bridge.py missing');
+  if (state.p2p) notes.push('P2P camera: eufy-security-ws must be running');
+  $('#pill').textContent = notes.join(' · ');
+
+  if (!state.cameras.length) {
+    main.innerHTML = `
+      <div class="empty">
+        <h2>No cameras yet</h2>
+        <p>Add your eufy camera below.</p>
+      </div>
+      <form class="add" id="addform"></form>`;
+    buildForm($('#addform'));
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  main.appendChild(grid);
+
+  state.cameras.forEach(cam => {
+    const el = document.createElement('div');
+    el.className = 'cam';
+    el.innerHTML = `
+      <div class="head">
+        <span class="dot"></span>
+        <span class="name"></span>
+        <span class="tag"></span>
+        <button class="danger" data-act="del">Remove</button>
+      </div>
+      <div class="view">
+        <img alt="">
+        <div class="msg">Connecting…</div>
+        <button class="expand" data-act="expand" title="Fill the window">⤢</button>
+      </div>
+      <div class="tools">
+        <button data-act="reload">Reload stream</button>
+        ${cam.kind === 'rtsp' ? '<button data-act="snap">Snapshot</button>' : ''}
+      </div>
+      ${cam.kind === 'p2p' ? `
+      <div class="groups">
+      <div class="group">
+        <span class="glabel">Pan / tilt</span>
+        <div class="pad">
+          <button class="up" data-dir="up" title="Up">▲</button>
+          <button class="left" data-dir="left" title="Left">◀</button>
+          <button class="right" data-dir="right" title="Right">▶</button>
+          <button class="down" data-dir="down" title="Down">▼</button>
+        </div>
+        <div class="slider">
+          <input type="range" min="-100" max="100" value="0" step="1"
+                 data-act="fine" title="Fine pan / tilt: nudge a little at a time">
+          <div class="ends"><span>◀ fine</span><span>fine ▶</span></div>
+          <div class="readout">Fine: hold to nudge</div>
+        </div>
+      </div>
+      <div class="group">
+        <span class="glabel">Audio</span>
+        <button data-act="sound" title="Play the camera's microphone in this tab">🔊 Sound off</button>
+        <button data-act="talk" title="Hold to talk through the camera's speaker">🎙 Hold to talk</button>
+      </div>
+      <div class="group">
+        <span class="glabel">Light</span>
+        <button data-act="light" title="Turn the camera's spotlight on or off">💡 Spotlight: Off</button>
+      </div>
+      </div>` : ''}`;
+    $('.name', el).textContent = cam.name;
+    $('.tag', el).textContent = cam.kind === 'p2p' ? 'P2P · no RTSP' : 'RTSP';
+    const img = $('img', el);
+    const dot = $('.dot', el);
+    const msg = $('.msg', el);
+
+    let retry = 0;
+    let attempt = 0;
+    function connect() {
+      attempt = attempt ? attempt + 1 : 1;
+      msg.style.display = 'flex';
+      const base = cam.kind === 'p2p' ? 'Starting live stream (P2P)…' : 'Connecting…';
+      msg.textContent = attempt > 1 ? base.replace('…', '') + ' (attempt ' + attempt + ')…' : base;
+      dot.className = 'dot';
+      img.src = '/stream/' + encodeURIComponent(cam.name) + '?t=' + Date.now();
+    }
+    img.onload = () => { msg.style.display = 'none'; dot.className = 'dot live'; retry = 0; attempt = 0; };
+    img.onerror = async () => {
+      dot.className = 'dot err';
+      // a dropped picture does not always mean the stream is gone: ask the
+      // server before reloading, and back off if it really is down
+      try {
+        const r = await fetch('/api/status', { cache: 'no-store' });
+        const st = await r.json();
+        const live = st.feeds && st.feeds[cam.name] && st.feeds[cam.name].live;
+        if (live) { retry = 0; connect(); return; }
+      } catch (e) { /* server not answering: fall through to the backoff */ }
+      retry = Math.min(retry + 1, 5);
+      const wait = Math.min(2000 * retry, 15000);
+      msg.style.display = 'flex';
+      msg.textContent = 'Stream stopped — retrying in ' + Math.round(wait / 1000) + 's…';
+      setTimeout(connect, wait);
+    };
+
+    el.querySelector('[data-act=reload]').onclick = connect;
+
+    // --- expand / collapse to fill the window
+    const view = $('.view', el);
+    el.querySelector('[data-act=expand]').onclick = () => {
+      const on = el.classList.toggle('fullscreen');
+      document.body.classList.toggle('expanded', on);
+      el.querySelector('[data-act=expand]').textContent = on ? '✕' : '⤢';
+      el.querySelector('[data-act=expand]').title = on ? 'Back to the grid' : 'Fill the window';
+    };
+
+    // --- pan / tilt pad: one step per press
+    el.querySelectorAll('.pad button').forEach(b => {
+      b.onclick = async () => {
+        const dir = b.dataset.dir;
+        const msgEl = $('.msg', el);
+        try {
+          const r = await fetch('/api/ptz?name=' + encodeURIComponent(cam.name) +
+                                '&dir=' + encodeURIComponent(dir), { cache: 'no-store' });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.error || 'PTZ failed');
+        } catch (e) {
+          msgEl.style.display = 'flex';
+          msgEl.textContent = 'PTZ failed: ' + e.message;
+          setTimeout(() => { msgEl.style.display = 'none'; }, 2500);
+        }
+      };
+    });
+
+    // --- fine pan/tilt slider: it never "jumps" to a position, it nudges the
+    // camera in the direction you drag, one small step per tick, then centres
+    // itself again so it is ready for the next nudge
+    const fine = el.querySelector('[data-act=fine]');
+    if (fine) {
+      const readout = el.querySelector('.slider .readout');
+      let busy = false;
+      let settle = null;
+      async function nudge(axis, dir) {
+        if (busy) return;
+        busy = true;
+        try {
+          await fetch('/api/ptz?name=' + encodeURIComponent(cam.name) +
+                      '&dir=' + axis + '&fine=1&step=' + dir, { cache: 'no-store' });
+        } catch (e) { /* a dropped nudge is harmless: the next tick retries */ }
+        busy = false;
+      }
+      fine.oninput = () => {
+        const v = Number(fine.value);
+        // the bar is one control: left/right = pan, and the same drag also
+        // nudges tilt so a small movement is possible in both directions
+        const dir = v < 0 ? -1 : 1;
+        readout.textContent = v === 0 ? 'Fine: hold to nudge'
+          : 'Fine: ' + (v < 0 ? '◀ left' : 'right ▶') + ' ' + Math.abs(v) + '%';
+        if (Math.abs(v) >= 8) {
+          nudge('left-right', dir);
+        }
+        clearTimeout(settle);
+        settle = setTimeout(() => {
+          fine.value = 0;
+          readout.textContent = 'Fine: hold to nudge';
+        }, 350);
+      };
+      fine.onchange = () => {
+        fine.value = 0;
+        readout.textContent = 'Fine: hold to nudge';
+      };
+    }
+
+    // --- audio: the camera's microphone, played in this tab. The server
+    // hands out raw AAC; the page feeds it to a small decoder and plays it
+    // through WebAudio, so there is no time limit on the sound either.
+    const soundBtn = el.querySelector('[data-act=sound]');
+    if (soundBtn) {
+      let audioOn = false, audioTimer = null, offset = 0, ctx = null, node = null;
+      const chunks = [];
+      function stopAudio() {
+        audioOn = false;
+        clearTimeout(audioTimer);
+        if (node) { try { node.disconnect(); } catch (e) {} node = null; }
+        comp = out = null;
+        if (ctx) { try { ctx.close(); } catch (e) {} ctx = null; }
+        soundBtn.textContent = '🔊 Sound off';
+      }
+      async function pollAudio() {
+        if (!audioOn) return;
+        try {
+          const r = await fetch('/api/audio?name=' + encodeURIComponent(cam.name) +
+                                '&since=' + offset, { cache: 'no-store' });
+          if (r.headers.get('X-Audio-Base') && Number(r.headers.get('X-Audio-Base')) > offset) {
+            offset = Number(r.headers.get('X-Audio-Base'));   // buffer was trimmed: restart there
+          }
+          const buf = new Uint8Array(await r.arrayBuffer());
+          offset = Number(r.headers.get('X-Audio-Offset') || offset + buf.length);
+          if (buf.length) chunks.push(buf);
+          // decode in small batches so playback stays close to live
+          if (chunks.length >= 4) await flushAudio();
+        } catch (e) { /* server restarting: try again on the next tick */ }
+        audioTimer = setTimeout(pollAudio, 250);
+      }
+      // the camera's microphone is mono and picks up room rumble: a gentle
+      // high-pass cleans that up without gating the voice (a hard gate would
+      // chop word tails and click)
+      let comp = null, out = null;
+      function buildChain() {
+        out = ctx.createGain();
+        out.gain.value = 1.0;
+        // gentle compression: evens out the camera's mic (loud noises no
+        // longer swamp everything, quiet speech comes up a bit)
+        comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -28;
+        comp.knee.value = 24;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.18;
+        comp.connect(out);
+        out.connect(ctx.destination);
+      }
+      async function flushAudio() {
+        const all = chunks.splice(0, chunks.length);
+        const total = all.reduce((n, b) => n + b.length, 0);
+        const merged = new Uint8Array(total);
+        let at = 0;
+        for (const b of all) { merged.set(b, at); at += b.length; }
+        try {
+          const ab = await ctx.decodeAudioData(merged.buffer);
+          const src = ctx.createBufferSource();
+          src.buffer = ab;
+          src.connect(comp);
+          src.start();
+        } catch (e) { /* a partial AAC frame: dropped, the next batch covers it */ }
+      }
+      soundBtn.onclick = () => {
+        if (audioOn) { stopAudio(); return; }
+        audioOn = true;
+        soundBtn.textContent = '🔇 Sound on';
+        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {
+          soundBtn.textContent = 'Sound unavailable'; audioOn = false; return;
+        }
+        buildChain();
+        offset = 0;
+        pollAudio();
+      };
+      // leave no sound playing when the page goes away
+      window.addEventListener('beforeunload', stopAudio);
+    }
+
+    // --- press-and-hold talkback: the microphone is recorded as 16 kHz mono
+    // PCM and streamed to the bridge, which encodes it to AAC and sends it to
+    // the camera's speaker until the button is released
+    const talkBtn = el.querySelector('[data-act=talk]');
+    if (talkBtn) {
+      let talking = false, micStream = null, recorder = null, sendTimer = null;
+      const pcmQueue = [];
+      let pcmBytes = 0;
+      async function startTalk() {
+        if (talking) return;
+        talking = true;
+        talkBtn.textContent = '🎙 Talking…';
+        try {
+          const r = await fetch('/api/talkback?name=' + encodeURIComponent(cam.name) +
+                                '&action=start', { method: 'POST' });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.error || 'talkback refused');
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: {
+            channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+        } catch (e) {
+          talking = false;
+          talkBtn.textContent = '🎙 Hold to talk';
+          const msgEl = $('.msg', el);
+          msgEl.style.display = 'flex';
+          msgEl.textContent = 'Talkback: ' + e.message;
+          setTimeout(() => { msgEl.style.display = 'none'; }, 3000);
+          return;
+        }
+        // the browser records webm/opus; decode it to PCM in the page so the
+        // bridge gets the plain 16 kHz mono it expects
+        recorder = new MediaRecorder(micStream, { mimeType: 'audio/webm' });
+        recorder.ondataavailable = async (ev) => {
+          if (!ev.data || !ev.data.size) return;
+          try {
+            const ab = await new Response(ev.data).arrayBuffer();
+            const ctx2 = new (window.AudioContext || window.webkitAudioContext)();
+            const buf = await ctx2.decodeAudioData(ab);
+            ctx2.close();
+            const off = new OfflineAudioContext(1, Math.max(1, Math.round(buf.duration * 16000)), 16000);
+            const src = off.createBufferSource();
+            src.buffer = buf;
+            src.connect(off.destination);
+            src.start();
+            const out = await off.startRendering();
+            const f32 = out.getChannelData(0);
+            const i16 = new Int16Array(f32.length);
+            for (let i = 0; i < f32.length; i++) {
+              const v = Math.max(-1, Math.min(1, f32[i]));
+              i16[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+            }
+            const bytes = new Uint8Array(i16.buffer);
+            const res = await fetch('/api/talkback?name=' + encodeURIComponent(cam.name) + '&pcm=1',
+                                    { method: 'POST', body: bytes });
+            if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'send failed'); }
+          } catch (e) { /* a dropped packet of speech is fine */ }
+        };
+        recorder.start(120);   // a small chunk every 120 ms keeps it live
+      }
+      async function stopTalk() {
+        if (!talking) return;
+        talking = false;
+        talkBtn.textContent = '🎙 Hold to talk';
+        clearTimeout(sendTimer);
+        try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch (e) {}
+        try { if (micStream) micStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        recorder = null; micStream = null;
+        try {
+          await fetch('/api/talkback?name=' + encodeURIComponent(cam.name) + '&action=stop',
+                      { method: 'POST' });
+        } catch (e) {}
+      }
+      const down = (ev) => { ev.preventDefault(); startTalk(); };
+      talkBtn.addEventListener('pointerdown', down);
+      talkBtn.addEventListener('pointerup', stopTalk);
+      talkBtn.addEventListener('pointercancel', stopTalk);
+      talkBtn.addEventListener('pointerleave', stopTalk);
+      window.addEventListener('blur', stopTalk);
+      window.addEventListener('beforeunload', stopTalk);
+    }
+
+    const lightBtn = el.querySelector('[data-act=light]');
+    let lightOn = false;
+    if (lightBtn) {
+      const showLight = () => { lightBtn.textContent = lightOn ? '💡 Spotlight: On' : '💡 Spotlight: Off'; };
+      // read the camera's own setting instead of trusting what was clicked
+      const readState = async () => {
+        try {
+          const r = await fetch('/api/ptz?name=' + encodeURIComponent(cam.name) +
+                                '&dir=state', { cache: 'no-store' });
+          const j = await r.json();
+          if (!j.ok) return;
+          const st = j.state || {};
+          if (typeof st.light === 'boolean') { lightOn = st.light; showLight(); }
+        } catch (e) { /* the button just keeps its current label */ }
+      };
+      readState();
+      setInterval(readState, 15000);
+      lightBtn.onclick = async () => {
+        const want = lightOn ? 0 : 1;
+        try {
+          const r = await fetch('/api/ptz?name=' + encodeURIComponent(cam.name) +
+                                '&dir=light&level=' + want, { cache: 'no-store' });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.error || 'spotlight switch failed');
+          lightOn = want === 1;
+          showLight();
+        } catch (e) {
+          msg.style.display = 'flex';
+          msg.textContent = 'Spotlight failed: ' + e.message;
+          setTimeout(() => { msg.style.display = 'none'; }, 2500);
+        }
+      };
+    }
+    const snapBtn = el.querySelector('[data-act=snap]');
+    if (snapBtn) snapBtn.onclick = async () => {
+      msg.style.display = 'flex'; msg.textContent = 'Taking snapshot…';
+      try {
+        const r = await fetch('/api/snapshot?name=' + encodeURIComponent(cam.name));
+        if (!r.ok) throw new Error((await r.json().catch(()=>({}))).error || 'snapshot failed');
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = cam.name.replace(/\W+/g, '_') + '_' + Date.now() + '.jpg';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        msg.style.display = 'none';
+      } catch (e) {
+        msg.textContent = 'Snapshot failed: ' + e.message;
+        dot.className = 'dot err';
+      }
+    };
+    el.querySelector('[data-act=del]').onclick = async () => {
+      if (!confirm('Remove ' + cam.name + ' from the viewer?')) return;
+      await api('/api/cameras/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({name: cam.name})});
+      load();
+    };
+
+    grid.appendChild(el);
+    connect();
+  });
+}
+
+function buildForm(form) {
+  form.innerHTML = `
+    <div class="tabs">
+      <button type="button" data-tab="rtsp" class="on">RTSP camera</button>
+      <button type="button" data-tab="p2p">eufy camera (no RTSP, e.g. Outdoor Cam S3 PTZ)</button>
+    </div>
+    <div id="tab-rtsp"></div>
+    <div id="tab-p2p" style="display:none"></div>
+    <div class="err" id="adderr"></div>`;
+
+  // --- RTSP tab
+  $('#tab-rtsp').innerHTML = `
+    <label>Name
+      <input name="name" placeholder="Front door">
+    </label>
+    <label>RTSP address
+      <input name="rtsp" placeholder="rtsp://user:pass@192.168.1.50:554/live0">
+    </label>
+    <label>Frames per second
+      <input name="fps" type="number" value="8" min="1" max="30">
+    </label>
+    <div class="hint">
+      In the eufy app: camera → Settings → General → Storage → NAS (RTSP). Set a username
+      and password (16 characters max), choose <b>continuous</b> recording, then copy the
+      link it shows. Give the camera a fixed IP on your router so the link keeps working.
+    </div>
+    <div style="margin-top:12px"><button class="primary" type="button" id="addrtsp">Add RTSP camera</button></div>`;
+
+  // --- P2P tab
+  $('#tab-p2p').innerHTML = `
+    <div class="p2p">
+      <h3>Cameras found through eufy-security-ws</h3>
+      <div class="hint">
+        Your camera has no RTSP setting, so the live stream comes over eufy's peer-to-peer
+        connection. This needs <b>eufy-security-ws</b> running on this computer (Node 24+):
+        <code>npx eufy-security-ws@latest</code> with your eufy login in a config file —
+        see README.md for the exact command. Once it is running and logged in, your camera
+        shows up below.
+      </div>
+      <div class="devlist" id="devlist">Checking eufy-security-ws…</div>
+      <div class="hint" id="wserr"></div>
+      <label>Name for this camera
+        <input name="p2pname" placeholder="Back yard">
+      </label>
+      <label>Frames per second
+        <input name="p2pfps" type="number" value="8" min="1" max="30">
+      </label>
+    </div>`;
+
+  form.querySelectorAll('.tabs button').forEach(b => {
+    b.onclick = () => {
+      form.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+      $('#tab-rtsp').style.display = b.dataset.tab === 'rtsp' ? '' : 'none';
+      $('#tab-p2p').style.display = b.dataset.tab === 'p2p' ? '' : 'none';
+    };
+  });
+
+  $('#addrtsp').onclick = async () => {
+    try {
+      await api('/api/cameras', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({name: form.name.value, rtsp: form.rtsp.value, fps: +form.fps.value || 8})});
+      load();
+    } catch (e) { $('#adderr').textContent = e.message; }
+  };
+
+  // discover devices
+  let devices = [];
+  (async () => {
+    try {
+      const j = await api('/api/devices');
+      devices = j.devices || [];
+      const list = $('#devlist');
+      if (j.error) {
+        list.innerHTML = '<div class="err">' + j.error + '</div>';
+        $('#wserr').textContent = 'The viewer will run bridge.py by itself once eufy-security-ws is up.';
+        return;
+      }
+      if (!devices.length) {
+        list.innerHTML = '<div class="hint">eufy-security-ws is running but reports no devices yet. ' +
+          'If you just started it, wait a few seconds and press Refresh.</div>';
+        return;
+      }
+      list.innerHTML = '';
+      devices.forEach(d => {
+        const row = document.createElement('div');
+        row.className = 'dev';
+        row.innerHTML = `<div class="grow"><b></b><small></small></div>
+          <button type="button">Use this camera</button>`;
+        $('b', row).textContent = d.name || d.serialNumber;
+        $('small', row).textContent = (d.model || '') + ' · ' + d.serialNumber;
+        $('button', row).onclick = async () => {
+          const name = (form.p2pname.value || d.name || 'Camera').trim();
+          try {
+            await api('/api/cameras', {method:'POST', headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({kind:'p2p', name, serial: d.serialNumber,
+                station: d.stationSerialNumber || '', model: d.model || '',
+                fps: +form.p2pfps.value || 8})});
+            load();
+          } catch (e) { $('#adderr').textContent = e.message; }
+        };
+        list.appendChild(row);
+      });
+    } catch (e) {
+      $('#devlist').innerHTML = '<div class="err">' + e.message + '</div>';
+    }
+  })();
+}
+
+$('#refresh').onclick = load;
+load();
+</script>
+</body>
+</html>

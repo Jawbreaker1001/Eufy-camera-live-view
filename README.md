@@ -1,4 +1,4 @@
-EUFYVIEWER 0.4
+EUFYVIEWER 0.5
 A never-ending live view of your eufy cameras.
 
 WHAT IT IS
@@ -59,14 +59,8 @@ it from https://nodejs.org using the LTS installer.
 
 STEP 2: GET THE FILES
 ---------------------
-The files are in eufy-viewer-github.zip on this page. Press it to download it,
-then right-click the downloaded zip and choose "Extract All...", and unzip it
+Download this repository (green Code button, then Download ZIP) and unzip it
 somewhere simple, for example C:\eufy-viewer.
-
-Make sure you are working in the unzipped folder, not the zip: after
-unzipping, C:\eufy-viewer should contain server.py, bridge.py, index.html,
-config.example.json and ws-config.example.json. If it does not, unzip again
-and point it at C:\eufy-viewer.
 
 STEP 3: MAKE YOUR CONFIG FILE FOR EUFY
 --------------------------------------
@@ -198,12 +192,15 @@ make-shortcut.ps1    makes the desktop shortcut
 
 VERSION AND TO DO
 -----------------
-This is version 0.4. Working: unlimited live view, pan/tilt with fine slider,
+This is version 0.5. Working: unlimited live view, pan/tilt with fine slider,
 16:9 picture, camera sound, spotlight toggle, state sync with the camera,
 snapshot, one-click launcher.
 
-Still open: talkback through the camera's speaker is not reliably audible, and
-the pan/tilt row could be tidied up. Both are noted for the next version.
+New in 0.5: the controls are split into labelled Pan / tilt, Audio and Light
+sections sitting side by side, and the arrow pad is a proper cross with up and
+down centred over left and right.
+
+Still open: talkback through the camera's speaker is not reliably audible.
 
 Credits
 -------
