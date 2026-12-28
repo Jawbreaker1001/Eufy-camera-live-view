@@ -245,6 +245,7 @@ function render() {
     }
     img.onload = () => { msg.style.display = 'none'; dot.className = 'dot live'; retry = 0; attempt = 0; };
     img.onerror = async () => {
+      if (!el.isConnected) return;       // this card was removed
       dot.className = 'dot err';
       // a dropped picture does not always mean the stream is gone: ask the
       // server before reloading, and back off if it really is down
@@ -336,31 +337,37 @@ function render() {
     let muteCamera = (on) => { cameraMuted = on; };
     const soundBtn = el.querySelector('[data-act=sound]');
     if (soundBtn) {
-      let audioOn = false, audioTimer = null, offset = 0, ctx = null, node = null;
+      let audioOn = false, audioTimer = null, offset = -1, ctx = null, run = 0, playAt = 0;
       const chunks = [];
       function stopAudio() {
         audioOn = false;
+        run++;
+        chunks.length = 0;
         clearTimeout(audioTimer);
-        if (node) { try { node.disconnect(); } catch (e) {} node = null; }
         comp = out = null;
         if (ctx) { try { ctx.close(); } catch (e) {} ctx = null; }
         soundBtn.textContent = '🔊 Sound off';
       }
-      async function pollAudio() {
-        if (!audioOn) return;
+      async function pollAudio(mine) {
         try {
           const r = await fetch('/api/audio?name=' + encodeURIComponent(cam.name) +
                                 '&since=' + offset, { cache: 'no-store' });
-          if (r.headers.get('X-Audio-Base') && Number(r.headers.get('X-Audio-Base')) > offset) {
-            offset = Number(r.headers.get('X-Audio-Base'));   // buffer was trimmed: restart there
-          }
+          if (!r.ok) throw new Error((await r.json()).error);
           const buf = new Uint8Array(await r.arrayBuffer());
-          offset = Number(r.headers.get('X-Audio-Offset') || offset + buf.length);
+          if (mine !== run) return;               // switched off meanwhile
+          if (!el.isConnected) { stopAudio(); return; }
+          offset = Number(r.headers.get('X-Audio-Offset'));
           if (buf.length) chunks.push(buf);
           // decode in small batches so playback stays close to live
           if (chunks.length >= 4) await flushAudio();
-        } catch (e) { /* server restarting: try again on the next tick */ }
-        audioTimer = setTimeout(pollAudio, 250);
+          if (mine !== run) return;
+        } catch (e) {
+          if (mine !== run) return;
+          stopAudio();
+          soundBtn.textContent = '🔊 Sound failed: ' + e.message;
+          return;
+        }
+        audioTimer = setTimeout(pollAudio, 250, mine);
       }
       // the camera's microphone is mono and picks up room rumble: a gentle
       // high-pass cleans that up without gating the voice (a hard gate would
@@ -389,10 +396,16 @@ function render() {
         for (const b of all) { merged.set(b, at); at += b.length; }
         try {
           const ab = await ctx.decodeAudioData(merged.buffer);
+          if (!ctx) return;                       // switched off meanwhile
+          // each batch starts where the one before it ends
+          const now = ctx.currentTime;
+          if (playAt < now) playAt = now + 0.3;
+          if (playAt > now + 3) return;           // too far behind live: skip it
           const src = ctx.createBufferSource();
           src.buffer = ab;
           src.connect(comp);
-          src.start();
+          src.start(playAt);
+          playAt += ab.duration;
         } catch (e) { /* a partial AAC frame: dropped, the next batch covers it */ }
       }
       soundBtn.onclick = () => {
@@ -403,8 +416,9 @@ function render() {
           soundBtn.textContent = 'Sound unavailable'; audioOn = false; return;
         }
         buildChain();
-        offset = 0;
-        pollAudio();
+        offset = -1;
+        playAt = 0;
+        pollAudio(run);
       };
       // leave no sound playing when the page goes away
       window.addEventListener('beforeunload', stopAudio);

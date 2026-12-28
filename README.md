@@ -194,9 +194,15 @@ make-shortcut.ps1    makes the desktop shortcut
 
 VERSION AND TO DO
 -----------------
-This is version 0.5. Working: unlimited live view, pan/tilt with fine slider,
+This is version 0.6. Working: unlimited live view, pan/tilt with fine slider,
 16:9 picture, camera sound, spotlight toggle, state sync with the camera,
 snapshot, one-click launcher.
+
+New in 0.6 (bug fixes): the Sound button works again; video and sound come
+back after the eufy connection drops; video is no longer decoded twice; the
+buttons answer about 2 seconds sooner; cameras can be removed and added again
+without a restart; a removed RTSP camera really stops; RTSP and eufy cameras
+work side by side; other websites can no longer reach the viewer.
 
 New in 0.5: the controls are split into labelled Pan / tilt, Audio and Light
 sections sitting side by side, and the arrow pad is a proper cross with up and
