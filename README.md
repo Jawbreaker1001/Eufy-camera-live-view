@@ -59,8 +59,14 @@ it from https://nodejs.org using the LTS installer.
 
 STEP 2: GET THE FILES
 ---------------------
-Download this repository (green Code button, then Download ZIP) and unzip it
+The files are in eufy-viewer-github.zip on this page. Press it to download it,
+then right-click the downloaded zip and choose "Extract All...", and unzip it
 somewhere simple, for example C:\eufy-viewer.
+
+Make sure you are working in the unzipped folder, not the zip: after
+unzipping, C:\eufy-viewer should contain server.py, bridge.py, index.html,
+config.example.json and ws-config.example.json. If it does not, unzip again
+and point it at C:\eufy-viewer.
 
 STEP 3: MAKE YOUR CONFIG FILE FOR EUFY
 --------------------------------------
