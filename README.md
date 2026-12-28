@@ -202,9 +202,9 @@ New in 0.5: the controls are split into labelled Pan / tilt, Audio and Light
 sections sitting side by side, and the arrow pad is a proper cross with up and
 down centred over left and right.
 
-Talkback (speaking through the camera's speaker) was removed: the camera
-accepts the session and the audio frames but never plays them, and there was
-nothing left to try. Listening to the camera's microphone still works.
+Talkback: hold "Hold to talk" and speak through the camera's speaker. The
+browser asks for the microphone the first time, and the live video must be
+running. Tested on an Outdoor Cam S3 PTZ (T8170) connected without a HomeBase.
 
 Credits
 -------

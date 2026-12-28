@@ -85,6 +85,11 @@
                       max-height: calc(100vh - 150px); margin: 0 auto; }
   .fullscreen .tools { justify-content: center; }
   body.expanded { overflow: hidden; }
+  button.talk { user-select: none; touch-action: none; }
+  button.talk.wait { color: #d29922; border-color: #d29922; }
+  button.talk.on { background: #b62324; border-color: #f85149; }
+  .talknote { font-size: 12px; color: #8b949e; }
+  .talknote.err { color: #f85149; }
 </style>
 </head>
 <body>
@@ -214,6 +219,8 @@ function render() {
       <div class="group">
         <span class="glabel">Audio</span>
         <button data-act="sound" title="Play the camera's microphone in this tab">🔊 Sound off</button>
+        <button class="talk" data-act="talk" title="Hold to speak through the camera">🎙 Hold to talk</button>
+        <span class="talknote" role="status"></span>
       </div>
       <div class="group">
         <span class="glabel">Light</span>
@@ -325,6 +332,8 @@ function render() {
     // --- audio: the camera's microphone, played in this tab. The server
     // hands out raw AAC; the page feeds it to a small decoder and plays it
     // through WebAudio, so there is no time limit on the sound either.
+    let cameraMuted = false;             // while talking, so it cannot feed back
+    let muteCamera = (on) => { cameraMuted = on; };
     const soundBtn = el.querySelector('[data-act=sound]');
     if (soundBtn) {
       let audioOn = false, audioTimer = null, offset = 0, ctx = null, node = null;
@@ -357,9 +366,10 @@ function render() {
       // high-pass cleans that up without gating the voice (a hard gate would
       // chop word tails and click)
       let comp = null, out = null;
+      muteCamera = (on) => { cameraMuted = on; if (out) out.gain.value = on ? 0 : 1; };
       function buildChain() {
         out = ctx.createGain();
-        out.gain.value = 1.0;
+        out.gain.value = cameraMuted ? 0 : 1;
         // gentle compression: evens out the camera's mic (loud noises no
         // longer swamp everything, quiet speech comes up a bit)
         comp = ctx.createDynamicsCompressor();
@@ -398,6 +408,114 @@ function render() {
       };
       // leave no sound playing when the page goes away
       window.addEventListener('beforeunload', stopAudio);
+    }
+
+    // --- talkback: this computer's microphone, played by the camera while the
+    // button (or Space / Enter on it) is held. The page sends plain PCM; the
+    // server encodes and paces it. A failure is shown, never retried.
+    const talkBtn = el.querySelector('[data-act=talk]');
+    if (talkBtn) {
+      const note = el.querySelector('.talknote');
+      const WORKLET = 'registerProcessor("mic", class extends AudioWorkletProcessor {' +
+        'process(i) { if (i[0][0]) this.port.postMessage(i[0][0].slice()); return true; } });';
+      let held = false, busy = false;
+      const url = (q) => '/api/talkback?' + new URLSearchParams(q);
+      async function post(q, body) {
+        const r = await fetch(url(q), { method: 'POST', body, cache: 'no-store' });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || 'talkback failed');
+        return j;
+      }
+      function show(label, cls) {
+        talkBtn.textContent = label;
+        talkBtn.className = 'talk ' + (cls || '');
+      }
+      async function talk() {
+        if (busy) return;
+        busy = held = true;
+        note.textContent = '';
+        note.className = 'talknote';
+        let mic = null, actx = null, id = '', error = null;
+        const leave = () => { held = false; if (id) navigator.sendBeacon(url({ action: 'stop', id })); };
+        window.addEventListener('pagehide', leave);
+        show('🎙 Starting…', 'wait');
+        try {
+          if (!navigator.mediaDevices) throw new Error('this browser gives no microphone here');
+          const asked = performance.now();
+          let granted = true;
+          try {
+            granted = (await navigator.permissions.query({ name: 'microphone' })).state === 'granted';
+          } catch (e) { granted = false; }     // browser cannot say: judge by the wait below
+          mic = await navigator.mediaDevices.getUserMedia({ audio: {
+            channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+          if (!granted && performance.now() - asked > 1000) {
+            // the permission question swallowed the button release
+            held = false;
+            note.textContent = 'Microphone allowed. Hold the button again to talk.';
+          }
+          if (held) {
+            actx = new AudioContext();
+            await actx.resume();
+            const mod = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+            await actx.audioWorklet.addModule(mod);
+            URL.revokeObjectURL(mod);
+            id = (await post({ action: 'start', name: cam.name, rate: actx.sampleRate })).id;
+            let parts = [];
+            const node = new AudioWorkletNode(actx, 'mic', { numberOfOutputs: 0,
+              channelCount: 1, channelCountMode: 'explicit' });
+            node.port.onmessage = (e) => parts.push(e.data);
+            muteCamera(true);
+            actx.createMediaStreamSource(mic).connect(node);
+            if (held) show('🔴 Talking… release to stop', 'on');
+            // one request at a time keeps the audio in order
+            let last = false;
+            while (!last) {
+              last = !held;
+              if (!last) await new Promise((r) => setTimeout(r, 80));
+              const now = parts; parts = [];
+              const pcm = new Int16Array(now.reduce((n, p) => n + p.length, 0));
+              let at = 0;
+              for (const p of now) for (const v of p) pcm[at++] = Math.max(-1, Math.min(1, v)) * 32767;
+              if (pcm.length) await post({ action: 'audio', id }, pcm.buffer);
+            }
+          }
+        } catch (e) {
+          error = e.name === 'NotAllowedError' ? new Error('the browser blocked the microphone')
+            : e.name === 'NotFoundError' ? new Error('no microphone found') : e;
+        }
+        held = false;
+        if (mic) mic.getTracks().forEach((t) => t.stop());
+        if (actx) actx.close();
+        if (id) {
+          show('🎙 Finishing…', 'wait');
+          try { await post({ action: 'stop', id }); } catch (e) { error = error || e; }
+          id = '';
+          setTimeout(() => { if (!busy) muteCamera(false); }, 1500);   // skip our own echo
+        }
+        window.removeEventListener('pagehide', leave);
+        if (error) {
+          note.textContent = 'Talkback failed: ' + error.message;
+          note.className = 'talknote err';
+        }
+        show('🎙 Hold to talk');
+        busy = false;
+      }
+      const release = () => { held = false; };
+      talkBtn.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        talkBtn.setPointerCapture(e.pointerId);
+        talk();
+      };
+      talkBtn.onpointerup = talkBtn.onpointercancel = talkBtn.onlostpointercapture = release;
+      talkBtn.onkeydown = (e) => {
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!e.repeat) talk();
+      };
+      talkBtn.onkeyup = talkBtn.onblur = release;
+      talkBtn.oncontextmenu = (e) => e.preventDefault();
+      window.addEventListener('blur', release);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
     }
 
     const lightBtn = el.querySelector('[data-act=light]');
