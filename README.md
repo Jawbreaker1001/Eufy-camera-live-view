@@ -11,6 +11,7 @@ It runs on your own Windows PC and works with eufy cameras that have no RTSP opt
 - Camera sound
 - Hold to talk through the camera's speaker
 - Spotlight on and off
+- Camera battery level
 - Regular RTSP cameras too (video and snapshots only)
 
 Tested on the eufy Outdoor Cam S3 PTZ (T8170) without a HomeBase. Other models may work.
@@ -23,74 +24,26 @@ Tested on the eufy Outdoor Cam S3 PTZ (T8170) without a HomeBase. Other models m
 
 ## Setup
 
-You need Windows and your eufy account email and password.
+**Everything needed is in the zip.** There is nothing else to install and no commands to type. You need 64-bit Windows 10 or 11 and your eufy account email and password.
 
-### 1. Install the required software
+1. **Download [EufyViewer.zip](https://github.com/Jawbreaker1001/Eufy-camera-live-view/releases/latest/download/EufyViewer.zip).**
+2. **Right-click it and choose Extract All.** Don't run it from inside the zip.
+3. **Open the extracted folder and double-click `Start Eufy Viewer`.** Windows may warn you because the file came from the internet.
+4. **Type your eufy email, password and two-letter country code** (such as `US` or `GB`) in the window that opens. If eufy sends you a verification code, type it there too. You only sign in like this the first time.
+5. **Add your camera.** The viewer opens in your browser. Choose **eufy camera**, pick yours and click **Use this camera**. The first picture can take a little while if the camera is asleep.
 
-Open a terminal and run:
+Keep the eufy and viewer windows open while you watch. For a desktop icon, double-click `Make desktop shortcut`.
 
-```
-winget install -e --id Python.Python.3.12
-winget install -e --id OpenJS.NodeJS.LTS
-winget install -e --id Gyan.FFmpeg
-```
-
-Then close the terminal. If you already have them, you need Python 3.9 or newer and Node.js 24 or newer.
-
-### 2. Download the viewer
-
-Download [eufy-viewer-github.zip](https://github.com/Jawbreaker1001/Eufy-camera-live-view/raw/main/eufy-viewer-github.zip) and extract it to `C:\eufy-viewer`.
-
-### 3. Add your eufy login
-
-Open a new terminal and run:
-
-```
-cd C:\eufy-viewer
-mkdir ws-data
-copy ws-config.example.json ws-config.json
-notepad ws-config.json
-```
-
-Change these lines and save:
-
-- `username` and `password`: your eufy login
-- `country`: your two-letter country code, such as `US` or `GB`
-- `persistentDir`: `C:/eufy-viewer/ws-data`
-
-> **Keep `ws-config.json` and the `ws-data` folder private.** They hold your eufy login details.
-
-### 4. Start it
-
-```
-python start-viewer.py
-```
-
-This opens two windows, one for the eufy connection and one for the viewer, then opens http://127.0.0.1:8765 in your browser. Keep both windows open while you watch.
-
-If eufy sends you a verification code, enter it from your first terminal:
-
-```
-python bridge.py --verify-code 123456
-```
-
-### 5. Add your camera
-
-On the page, choose **eufy camera**, pick yours from the list and click **Use this camera**. The first picture can take a little while if the camera is asleep.
-
-### 6. Make a desktop shortcut (optional)
-
-```
-powershell -NoProfile -ExecutionPolicy Bypass -File make-shortcut.ps1
-```
+> **Keep `ws-config.json` and the `ws-data` folder private.** They are created when you sign in and hold your eufy login details. Don't share your viewer folder after signing in.
 
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
-| "eufy-security-ws is not running" | Run `python start-viewer.py` again. |
+| "eufy-security-ws is not running" | Open `Start Eufy Viewer` again. |
+| You typed the wrong email or password | Close the windows, delete `ws-config.json` from the viewer folder and open `Start Eufy Viewer` again. |
 | No picture | Give the camera a minute to wake up, then click **Reload stream**. If it's still blank, look in `bridge.log` in the viewer folder. |
-| Picture stops after you close a window | Run `python start-viewer.py` again. Both windows must stay open. |
+| Picture stops after you close a window | Open `Start Eufy Viewer` again. Both windows must stay open. |
 | You get signed out of eufy | The phone app and the viewer can sign each other out if they use the same account. Close the app and start the viewer again. |
 | Hold to talk does nothing | Allow the microphone in your browser and make sure the live video is playing. |
 
@@ -98,14 +51,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File make-shortcut.ps1
 
 [eufy-security-ws](https://github.com/bropat/eufy-security-ws) logs in to eufy and receives the camera's video. `bridge.py` passes it to ffmpeg, and `server.py` shows it in your browser.
 
-## What's new in 0.6
+The zip also contains [Python](https://www.python.org), [Node.js](https://nodejs.org) and [FFmpeg](https://ffmpeg.org) in the `runtime` folder. They run from there and are not installed on your PC.
 
-- Sound works again
-- Video and sound return after a dropped connection
-- Camera buttons respond about 2 seconds faster
-- Cameras can be removed and added again without a restart
-- eufy and RTSP cameras work side by side
-- Other websites can't control the viewer
+If you already have Python 3.9+, Node.js 24+ and ffmpeg, `eufy-viewer-github.zip` in this repo has just the viewer's own files. Start it with `python start-viewer.py`.
+
+## What's new in 0.7
+
+- Everything needed is in one zip
+- Sign in from the start window instead of editing a file
+- Battery level next to the camera's name
 
 ## Credits
 

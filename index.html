@@ -20,6 +20,8 @@
   .cam .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
   .cam .name { font-weight: 600; font-size: 14px; flex: 1; }
   .tag { font-size: 11px; color: #8b949e; border: 1px solid #30363d; border-radius: 999px; padding: 1px 8px; }
+  .batt { font-size: 12px; color: #c9d1d9; white-space: nowrap; }
+  .batt.low { color: #f85149; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: #6e7681; }
   .dot.live { background: #3fb950; box-shadow: 0 0 8px #3fb950; }
   .dot.err { background: #f85149; }
@@ -160,7 +162,7 @@ function render() {
   const main = $('#main');
   main.innerHTML = '';
   const notes = [];
-  if (!state.ffmpeg) notes.push('ffmpeg not found on PATH');
+  if (!state.ffmpeg) notes.push('ffmpeg not found');
   if (!state.bridge) notes.push('bridge.py missing');
   if (state.p2p) notes.push('P2P camera: eufy-security-ws must be running');
   $('#pill').textContent = notes.join(' · ');
@@ -187,6 +189,7 @@ function render() {
       <div class="head">
         <span class="dot"></span>
         <span class="name"></span>
+        <span class="batt" hidden></span>
         <span class="tag"></span>
         <button class="danger" data-act="del">Remove</button>
       </div>
@@ -532,6 +535,8 @@ function render() {
       document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
     }
 
+    // eufy's charging codes are bits: 1 = plugged in, 4 = solar, 8 = both
+    const CHARGING = (v) => typeof v === 'number' && (v & 13) !== 0;
     const lightBtn = el.querySelector('[data-act=light]');
     let lightOn = false;
     if (lightBtn) {
@@ -545,6 +550,15 @@ function render() {
           if (!j.ok) return;
           const st = j.state || {};
           if (typeof st.light === 'boolean') { lightOn = st.light; showLight(); }
+          // shown only when the camera has reported a level
+          const batt = $('.batt', el);
+          batt.hidden = typeof st.battery !== 'number';
+          if (!batt.hidden) {
+            const charging = CHARGING(st.chargingStatus);
+            batt.textContent = '🔋 ' + st.battery + '%' + (charging ? ' ⚡' : '');
+            batt.title = 'Battery ' + st.battery + '%' + (charging ? ', charging' : '');
+            batt.classList.toggle('low', st.battery <= 20 && !charging);
+          }
         } catch (e) { /* the button just keeps its current label */ }
       };
       readState();
@@ -628,10 +642,8 @@ function buildForm(form) {
     <div class="p2p">
       <h3>Cameras found through eufy-security-ws</h3>
       <div class="hint">
-        Your camera has no RTSP setting, so the live stream comes over eufy's peer-to-peer
-        connection. This needs <b>eufy-security-ws</b> running on this computer (Node 24+):
-        <code>npx eufy-security-ws@latest</code> with your eufy login in a config file —
-        see README.md for the exact command. Once it is running and logged in, your camera
+        For cameras without an RTSP setting. The viewer connects to them with your eufy
+        login. Once it has signed in, your camera
         shows up below.
       </div>
       <div class="devlist" id="devlist">Checking eufy-security-ws…</div>
@@ -669,7 +681,7 @@ function buildForm(form) {
       const list = $('#devlist');
       if (j.error) {
         list.innerHTML = '<div class="err">' + j.error + '</div>';
-        $('#wserr').textContent = 'The viewer will run bridge.py by itself once eufy-security-ws is up.';
+        $('#wserr').textContent = 'Start Eufy Viewer again and keep its windows open.';
         return;
       }
       if (!devices.length) {
